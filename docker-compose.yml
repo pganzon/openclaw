@@ -26,6 +26,8 @@ services:
         "--port",
         "18789",
       ]
+    depends_on:
+      - ollama
 
   openclaw-cli:
     image: ${OPENCLAW_IMAGE:-openclaw:local}
@@ -44,3 +46,43 @@ services:
     tty: true
     init: true
     entrypoint: ["node", "dist/index.js"]
+
+  ollama:
+   #profiles:
+   #  - "all"
+   #  - "ollama"
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ./ollama_data:/root/.ollama
+    ports:
+        - "11435:11434" # Bind to localhost
+    environment:
+        - OLLAMA_HOST=0.0.0.0
+
+  ollama-pull-model:
+   #profiles:
+   #  - "all"
+   #  - "ollama"
+    image: curlimages/curl:latest
+    container_name: ollama-pull-model
+    depends_on:
+      - ollama
+    # This command tells the Ollama API to download the model
+    command: >
+      http://ollama:11434/api/pull -d '{"name": "llama3.2:1b"}'
+    restart: "no"
+
+  signal:
+    profiles:
+      - "all"
+      - signal
+    image: bbernhard/signal-cli-rest-api:latest
+    container_name: signal-api
+    restart: always
+    ports:
+      - "9999:8080"
+    volumes:
+      - ./signal-data:/home/.local/share/signal-cli
+    environment:
+      - MODE=native
